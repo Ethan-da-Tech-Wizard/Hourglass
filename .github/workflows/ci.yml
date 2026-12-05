@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hygiene:
+    name: Docs & Secrets Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate UTF-8, non-empty Markdown, and zero-secrets hygiene
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          SECRET_PATTERNS = [
+              ("private_key", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
+              ("github_token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,})\b")),
+              ("aws_access_key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+              ("slack_token", re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b")),
+              ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
+          ]
+
+          TEXT_EXTS = {".md", ".txt", ".csv", ".yml", ".yaml", ".json", ".toml"}
+
+          tracked = subprocess.check_output(
+              ["git", "ls-files", "-z"], text=False
+          ).split(b"\0")
+          files = [p.decode("utf-8") for p in tracked if p]
+
+          errors = []
+          md_count = 0
+          checked_count = 0
+
+          for rel in files:
+              path = pathlib.Path(rel)
+              if not path.is_file():
+                  continue
+              suffix = path.suffix.lower()
+              if suffix not in TEXT_EXTS and path.name not in {"LICENSE", ".gitignore"}:
+                  continue
+
+              checked_count += 1
+              raw = path.read_bytes()
+              if b"\x00" in raw:
+                  errors.append(f"{rel}: contains NUL byte")
+                  continue
+              try:
+                  text = raw.decode("utf-8")
+              except UnicodeDecodeError as exc:
+                  errors.append(f"{rel}: invalid UTF-8 ({exc})")
+                  continue
+
+              if suffix == ".md":
+                  md_count += 1
+                  if not text.strip():
+                      errors.append(f"{rel}: empty Markdown file")
+
+              for label, pattern in SECRET_PATTERNS:
+                  if pattern.search(text):
+                      errors.append(f"{rel}: potential secret detected ({label})")
+
+          if md_count == 0:
+              errors.append("no Markdown files found")
+
+          if errors:
+              print("Hygiene check failed:", file=sys.stderr)
+              for err in errors:
+                  print(f"  - {err}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Hygiene check passed: {checked_count} text files checked ({md_count} Markdown), valid UTF-8, zero secrets.")
+          PY

@@ -7,12 +7,14 @@
 
 # Hourglass
 
+[![CI](https://github.com/Ethan-da-Tech-Wizard/Hourglass/actions/workflows/ci.yml/badge.svg)](https://github.com/Ethan-da-Tech-Wizard/Hourglass/actions/workflows/ci.yml)
+
 An engineering notebook for evidence-based reasoning: acquisition, verification, knowledge grains, proof chains, and answer rendering.
 
 **Status:** Design and research  
 **Built with:** Markdown and research documents
 
-[Project guide](docs/PROJECT_GUIDE.md) · [Every file explained](docs/FILE_GUIDE.md) · [Licenses and dependencies](docs/LICENSE_REVIEW.md)
+[Project guide](docs/PROJECT_GUIDE.md) · [Every file explained](docs/FILE_GUIDE.md) · [Licenses and dependencies](docs/LICENSE_REVIEW.md) · [Security policy](SECURITY.md)
 
 ## Start here
 
